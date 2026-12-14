@@ -23,9 +23,9 @@ from .render import FluidRenderer
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        prog="lyricscope",
+        prog="muxwave",
         description=(
-            "Lyricscope — render audio-reactive GLSL lyric videos "
+            "muxwave — render audio-reactive GLSL lyric videos "
             "with librosa envelopes, ModernGL, and FFmpeg."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,

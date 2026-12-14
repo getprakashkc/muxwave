@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "lyricscope"
+name = "muxwave"
 version = "0.2.0"
 description = "Open-source audio-reactive GLSL lyric video renderer (ModernGL + librosa + FFmpeg)"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
-authors = [{ name = "Lyricscope contributors" }]
+authors = [{ name = "muxwave contributors" }]
 keywords = ["music-video", "visualizer", "glsl", "lyrics", "ffmpeg", "moderngl"]
 classifiers = [
   "Development Status :: 3 - Alpha",
@@ -27,10 +27,11 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/YOUR_USER/lyricscope"
-Issues = "https://github.com/YOUR_USER/lyricscope/issues"
+Homepage = "https://github.com/getprakashkc/muxwave"
+Issues = "https://github.com/getprakashkc/muxwave/issues"
 
 [project.scripts]
+muxwave = "audiovis.cli:main"
 lyricscope = "audiovis.cli:main"
 audiovis = "audiovis.cli:main"
 

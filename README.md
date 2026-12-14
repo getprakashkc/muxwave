@@ -1,25 +1,10 @@
-# Lyricscope
+# muxwave
 
 **Drop in a song. Get a lyric video.**
 
 Open-source audio-reactive GLSL renderer: **librosa** envelopes → **ModernGL** looks → **FFmpeg** mux, with optional captions and a music-reactive social handle.
 
-> Python package module remains `audiovis` for now; the CLI entry points are `lyricscope` and `audiovis`.
-
-## Catchy repo name ideas
-
-| Name | Why it works |
-|------|----------------|
-| **lyricscope** ★ | Lyrics + oscilloscope — clear and memorable (recommended) |
-| **waveburn** | “Burn” captions/video from a waveform |
-| **pulseframe** | Beat-driven frames |
-| **scopefy** | Verb-y, product-like |
-| **glowtrack** | Soft visual brand |
-| **muxwave** | Audio mux + wave |
-| **shaderjam** | Invites community looks |
-| **reelwave** | Social / Reels flavored |
-
-Rename the GitHub/Origin repo to your favorite when you publish.
+> Python package module remains `audiovis`; CLI entry points are `muxwave`, `lyricscope` (alias), and `audiovis`.
 
 ## Quick start
 
@@ -30,7 +15,7 @@ pip install -e .
 
 # Demo tone + short preview
 python scripts/make_demo_wav.py -o somesong.wav
-lyricscope --preview --captions examples/captions.json --handle '@You'
+muxwave --preview --captions examples/captions.json --handle '@You'
 
 # Contributor smoke test
 bash scripts/smoke_test.sh
@@ -42,11 +27,11 @@ Requires **FFmpeg** with `libx264` and `libass`.
 
 ```bash
 # YouTube landscape 1080p
-lyricscope song.wav --aspect 16:9 --size 1080 --fps 30 \
+muxwave song.wav --aspect 16:9 --size 1080 --fps 30 \
   --captions cues.json --handle '@You' --audio-codec aac -o youtube.mp4
 
 # Phone / Reels vertical
-lyricscope song.wav --aspect 9:16 --size 1080 --fps 30 \
+muxwave song.wav --aspect 9:16 --size 1080 --fps 30 \
   --captions cues.json --handle '@You' --audio-codec aac -o vertical.mp4
 ```
 
@@ -59,8 +44,8 @@ lyricscope song.wav --aspect 9:16 --size 1080 --fps 30 \
 | `ink` | High-contrast ink/paper hatch |
 
 ```bash
-lyricscope --list-looks
-lyricscope song.wav --look minimal --preview --handle ''
+muxwave --list-looks
+muxwave song.wav --look minimal --preview --handle ''
 ```
 
 Add a new look: copy `audiovis/shaders/looks/fluid.frag`, keep the uniform contract, register in `audiovis/looks.py`. See [CONTRIBUTING.md](CONTRIBUTING.md).
@@ -83,7 +68,7 @@ Pair with `--size {4k,1440,1080,720,480}` (long edge). `--preview` → size 720,
 JSON cues or `.ass`:
 
 ```bash
-lyricscope song.wav --captions examples/captions.json
+muxwave song.wav --captions examples/captions.json
 ```
 
 ```json

@@ -1,4 +1,4 @@
-# Contributing to Lyricscope
+# Contributing to muxwave
 
 Thanks for helping build an open audio → lyric-video toolkit.
 

@@ -2,7 +2,7 @@
 
 ## Our pledge
 
-We pledge to make participation in Lyricscope a harassment-free experience for
+We pledge to make participation in muxwave a harassment-free experience for
 everyone, regardless of age, body size, disability, ethnicity, sex
 characteristics, gender identity and expression, experience level, education,
 socio-economic status, nationality, personal appearance, race, religion, or

@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest an improvement to Lyricscope
+about: Suggest an improvement to muxwave
 title: "[feat] "
 labels: enhancement
 ---
