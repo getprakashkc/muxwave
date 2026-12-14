@@ -25,6 +25,9 @@ class AudioEnvelopes:
     rms: np.ndarray
     waveform_l: np.ndarray  # downsampled mono waveform for ribbon shaders
     waveform_r: np.ndarray
+    beat_phase: np.ndarray  # 0..1 within each tracked beat
+    heartbeat: np.ndarray  # sharp lub-dub pulse envelope
+    tempo_bpm: float
 
 
 def _smooth(x: np.ndarray, win: int) -> np.ndarray:
@@ -102,11 +105,51 @@ def analyze_audio(
     onset_smooth = _smooth(onset_env, win=3)
     onset_peak = np.maximum(0.0, onset_env - _smooth(onset_env, win=11))
 
+    tempo_bpm, beat_frames = librosa.beat.beat_track(
+        y=mono,
+        sr=sr,
+        hop_length=hop_length,
+        onset_envelope=onset_env,
+        units="frames",
+    )
+    if isinstance(tempo_bpm, np.ndarray):
+        tempo_bpm = float(np.atleast_1d(tempo_bpm)[0])
+    else:
+        tempo_bpm = float(tempo_bpm)
+    if tempo_bpm <= 1e-3:
+        tempo_bpm = 120.0
+
+    beat_times = librosa.frames_to_time(beat_frames, sr=sr, hop_length=hop_length)
+    if len(beat_times) < 2:
+        # Fallback: synthetic grid from estimated tempo.
+        period = 60.0 / tempo_bpm
+        beat_times = np.arange(0.0, duration + period, period)
+
+    frame_times = np.arange(n_frames, dtype=np.float64) / fps
+    beat_phase = np.zeros(n_frames, dtype=np.float32)
+    heartbeat = np.zeros(n_frames, dtype=np.float32)
+    for i, ft in enumerate(frame_times):
+        # Phase within the current inter-beat interval.
+        idx = int(np.searchsorted(beat_times, ft, side="right") - 1)
+        idx = max(0, min(idx, len(beat_times) - 2))
+        t0 = float(beat_times[idx])
+        t1 = float(beat_times[min(idx + 1, len(beat_times) - 1)])
+        span = max(t1 - t0, 1e-4)
+        phase = (ft - t0) / span
+        beat_phase[i] = float(np.clip(phase, 0.0, 1.0))
+
+        # Dual lub-dub spikes near the start of each beat (ECG-ish timing).
+        lub = np.exp(-((phase - 0.02) ** 2) / (2 * 0.012**2))
+        dub = np.exp(-((phase - 0.16) ** 2) / (2 * 0.018**2))
+        heartbeat[i] = float(np.clip(lub + 0.55 * dub, 0.0, 1.0))
+
+    # Blend tracked heartbeat with onset so weaker beats still breathe.
     bass_f = _normalize(_smooth(_resample_frames(bass, n_frames), win=3))
     mid_f = _normalize(_smooth(_resample_frames(mid, n_frames), win=3))
     treble_f = _normalize(_smooth(_resample_frames(treble, n_frames), win=2))
     onset_f = _normalize(_resample_frames(onset_peak + 0.35 * onset_smooth, n_frames))
     rms_f = _normalize(_smooth(_resample_frames(rms, n_frames), win=5))
+    heartbeat = np.clip(0.7 * heartbeat + 0.45 * onset_f * bass_f, 0.0, 1.0).astype(np.float32)
 
     # Compact waveform ribbons (one sample per frame, stereo).
     wave_l = _resample_frames(left.astype(np.float64), n_frames)
@@ -127,6 +170,9 @@ def analyze_audio(
         rms=rms_f,
         waveform_l=wave_l,
         waveform_r=wave_r,
+        beat_phase=beat_phase,
+        heartbeat=heartbeat,
+        tempo_bpm=tempo_bpm,
     )
 
 

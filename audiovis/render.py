@@ -54,6 +54,9 @@ class FluidRenderer:
         self.prog["u_rms"].value = float(envelopes.rms[i])
         self.prog["u_wave_l"].value = float(envelopes.waveform_l[i])
         self.prog["u_wave_r"].value = float(envelopes.waveform_r[i])
+        self.prog["u_beat_phase"].value = float(envelopes.beat_phase[i])
+        self.prog["u_heartbeat"].value = float(envelopes.heartbeat[i])
+        self.prog["u_tempo_bpm"].value = float(envelopes.tempo_bpm)
 
         self.fbo.use()
         self.ctx.clear(0.0, 0.0, 0.0)

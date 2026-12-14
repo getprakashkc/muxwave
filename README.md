@@ -73,9 +73,10 @@ The fragment shader layers:
 - **Concentric geometric rings** (mid + onset)
 - **Hex lattice** (treble sparkle)
 - **Stereo waveform ribbons**
+- **Beat-synced ECG / heartbeat trace** (tempo from librosa beat tracking)
 - **Beat-onset bloom**
 
-Edit `audiovis/shaders/fluid.frag` to restyle without touching Python. Uniforms: `u_bass`, `u_mid`, `u_treble`, `u_onset`, `u_rms`, `u_wave_l`, `u_wave_r`, `u_time`, `u_resolution`.
+Edit `audiovis/shaders/fluid.frag` to restyle without touching Python. Uniforms: `u_bass`, `u_mid`, `u_treble`, `u_onset`, `u_rms`, `u_wave_l`, `u_wave_r`, `u_beat_phase`, `u_heartbeat`, `u_tempo_bpm`, `u_time`, `u_resolution`.
 
 ## Useful flags
 

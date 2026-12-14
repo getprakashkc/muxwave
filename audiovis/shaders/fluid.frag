@@ -17,6 +17,9 @@ uniform float u_onset;
 uniform float u_rms;
 uniform float u_wave_l;
 uniform float u_wave_r;
+uniform float u_beat_phase;
+uniform float u_heartbeat;
+uniform float u_tempo_bpm;
 
 float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -50,6 +53,36 @@ float fbm(vec2 p) {
 float hex_sdf(vec2 p) {
     p = abs(p);
     return max(p.x * 0.866025 + p.y * 0.5, p.y) - 1.0;
+}
+
+// Stylized ECG / heartbeat trace for a repeating 0..1 phase.
+float ecg(float x) {
+    x = fract(x);
+    float y = 0.0;
+    y += 0.12 * exp(-pow((x - 0.12) / 0.035, 2.0));   // P
+    y -= 0.18 * exp(-pow((x - 0.27) / 0.014, 2.0));   // Q
+    y += 1.00 * exp(-pow((x - 0.32) / 0.016, 2.0));   // R spike
+    y -= 0.35 * exp(-pow((x - 0.37) / 0.018, 2.0));   // S
+    y += 0.28 * exp(-pow((x - 0.55) / 0.055, 2.0));   // T
+    return y;
+}
+
+float heartbeat_trace(vec2 uv, float t, float phase, float strength) {
+    // Scroll so the R-spike rides near the tracked beat phase.
+    float bpm = max(u_tempo_bpm, 60.0);
+    float scroll = uv.x * 0.85 - t * (bpm / 180.0) * (0.55 + 0.35 * u_bass) - phase;
+    float amp = 0.16 + 0.22 * strength + 0.10 * u_bass;
+    float y = -0.02 + amp * ecg(scroll);
+    // Mild stereo wobble from waveform samples.
+    y += 0.015 * u_wave_l * sin(uv.x * 9.0 + t);
+    float d = abs(uv.y - y);
+    float core = smoothstep(0.014, 0.0015, d);
+    float glow = exp(-d * (55.0 - 25.0 * strength));
+    // Secondary ghost trace slightly below for depth.
+    float y2 = y - 0.045;
+    float d2 = abs(uv.y - y2);
+    float ghost = exp(-d2 * 70.0) * 0.35;
+    return core + 0.85 * glow + ghost;
 }
 
 void main() {
@@ -97,12 +130,17 @@ void main() {
     // Central bloom on beat onset.
     float bloom = exp(-r * (3.5 - 2.0 * pulse)) * pulse;
 
+    // Heartbeat ECG wave overlaid across the center.
+    float heart = heartbeat_trace(uv, t, u_beat_phase, u_heartbeat);
+    float heart_pulse = mix(0.55, 1.0, u_heartbeat);
+
     // Palette: deep ink → teal → amber (avoids purple/cream AI clichés).
     vec3 ink = vec3(0.02, 0.04, 0.06);
     vec3 teal = vec3(0.05, 0.55, 0.62);
     vec3 foam = vec3(0.72, 0.92, 0.88);
     vec3 amber = vec3(0.95, 0.55, 0.18);
     vec3 coral = vec3(0.92, 0.32, 0.28);
+    vec3 heart_col = mix(vec3(1.0, 0.45, 0.42), amber, 0.25 + 0.4 * u_mid);
 
     vec3 col = ink;
     col = mix(col, teal, ridges * (0.45 + 0.4 * u_bass));
@@ -111,6 +149,7 @@ void main() {
     col += ribbons * mix(foam, amber, 0.35 + 0.4 * u_mid);
     col = mix(col, amber, bloom * 0.85);
     col += coral * bloom * u_onset * 0.35;
+    col += heart_col * heart * heart_pulse * (0.75 + 0.45 * u_rms);
 
     // Soft vignette + lower fade so burned-in captions stay readable.
     float vig = smoothstep(1.35, 0.25, r);

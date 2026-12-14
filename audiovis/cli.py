@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(
         f"  {envelopes.duration:.2f}s @ {envelopes.fps:g}fps → {envelopes.n_frames} frames "
-        f"· {res.label}"
+        f"· {res.label} · ~{envelopes.tempo_bpm:.0f} BPM"
     )
 
     with tempfile.TemporaryDirectory(prefix="audiovis_") as tmp:
