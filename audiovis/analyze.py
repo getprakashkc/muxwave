@@ -23,10 +23,11 @@ class AudioEnvelopes:
     treble: np.ndarray
     onset: np.ndarray
     rms: np.ndarray
-    waveform_l: np.ndarray  # downsampled mono waveform for ribbon shaders
+    waveform_l: np.ndarray  # per-frame stereo samples for subtle ribbon motion
     waveform_r: np.ndarray
+    waveform: np.ndarray  # full-rate mono audio for oscilloscope texture windows
     beat_phase: np.ndarray  # 0..1 within each tracked beat
-    heartbeat: np.ndarray  # sharp lub-dub pulse envelope
+    heartbeat: np.ndarray  # beat pulse envelope (bloom / accents)
     tempo_bpm: float
 
 
@@ -138,12 +139,11 @@ def analyze_audio(
         phase = (ft - t0) / span
         beat_phase[i] = float(np.clip(phase, 0.0, 1.0))
 
-        # Dual lub-dub spikes near the start of each beat (ECG-ish timing).
-        lub = np.exp(-((phase - 0.02) ** 2) / (2 * 0.012**2))
-        dub = np.exp(-((phase - 0.16) ** 2) / (2 * 0.018**2))
-        heartbeat[i] = float(np.clip(lub + 0.55 * dub, 0.0, 1.0))
+        # Sharp beat accent for bloom (not an ECG shape).
+        hit = np.exp(-((phase - 0.0) ** 2) / (2 * 0.04**2))
+        heartbeat[i] = float(np.clip(hit, 0.0, 1.0))
 
-    # Blend tracked heartbeat with onset so weaker beats still breathe.
+    # Blend tracked beats with onset so weaker hits still breathe.
     bass_f = _normalize(_smooth(_resample_frames(bass, n_frames), win=3))
     mid_f = _normalize(_smooth(_resample_frames(mid, n_frames), win=3))
     treble_f = _normalize(_smooth(_resample_frames(treble, n_frames), win=2))
@@ -157,6 +157,7 @@ def analyze_audio(
     # Soft clip for shader safety
     wave_l = np.clip(wave_l, -1.0, 1.0).astype(np.float32)
     wave_r = np.clip(wave_r, -1.0, 1.0).astype(np.float32)
+    waveform = np.clip(mono.astype(np.float32), -1.0, 1.0)
 
     return AudioEnvelopes(
         sample_rate=int(sr),
@@ -170,6 +171,7 @@ def analyze_audio(
         rms=rms_f,
         waveform_l=wave_l,
         waveform_r=wave_r,
+        waveform=waveform,
         beat_phase=beat_phase,
         heartbeat=heartbeat,
         tempo_bpm=tempo_bpm,

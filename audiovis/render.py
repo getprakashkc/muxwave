@@ -16,6 +16,7 @@ os.environ.setdefault("MESA_GL_VERSION_OVERRIDE", "3.3")
 
 
 SHADER_DIR = Path(__file__).resolve().parent / "shaders"
+WAVE_WINDOW = 4096
 
 
 class FluidRenderer:
@@ -41,11 +42,43 @@ class FluidRenderer:
         self.fbo.use()
         self.ctx.viewport = (0, 0, self.width, self.height)
 
+        # 1×N luminance texture holding the current oscilloscope window.
+        self.wave_tex = self.ctx.texture((WAVE_WINDOW, 1), 1, dtype="f1")
+        self.wave_tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        self.wave_tex.repeat_x = False
+        self.wave_tex.repeat_y = False
+        self.wave_tex.use(location=0)
+        self.prog["u_wave_tex"] = 0
+
         self.prog["u_resolution"].value = (float(self.width), float(self.height))
+
+    def _write_wave_window(self, envelopes: AudioEnvelopes, frame_index: int) -> None:
+        sr = envelopes.sample_rate
+        center = int(round(frame_index / envelopes.fps * sr))
+        half = WAVE_WINDOW // 2
+        start = center - half
+        end = start + WAVE_WINDOW
+        wave = envelopes.waveform
+        if start >= 0 and end <= len(wave):
+            window = wave[start:end]
+        else:
+            window = np.zeros(WAVE_WINDOW, dtype=np.float32)
+            src_start = max(0, start)
+            src_end = min(len(wave), end)
+            dst_start = src_start - start
+            dst_end = dst_start + (src_end - src_start)
+            if src_end > src_start:
+                window[dst_start:dst_end] = wave[src_start:src_end]
+        # Encode [-1,1] → [0,1] for an 8-bit texture.
+        enc = np.clip((window + 1.0) * 0.5, 0.0, 1.0)
+        self.wave_tex.write(np.ascontiguousarray((enc * 255.0).astype(np.uint8).tobytes()))
 
     def render_frame(self, envelopes: AudioEnvelopes, frame_index: int) -> bytes:
         i = min(frame_index, envelopes.n_frames - 1)
         t = frame_index / envelopes.fps
+        self._write_wave_window(envelopes, frame_index)
+        self.wave_tex.use(location=0)
+
         self.prog["u_time"].value = float(t)
         self.prog["u_bass"].value = float(envelopes.bass[i])
         self.prog["u_mid"].value = float(envelopes.mid[i])
@@ -54,9 +87,6 @@ class FluidRenderer:
         self.prog["u_rms"].value = float(envelopes.rms[i])
         self.prog["u_wave_l"].value = float(envelopes.waveform_l[i])
         self.prog["u_wave_r"].value = float(envelopes.waveform_r[i])
-        self.prog["u_beat_phase"].value = float(envelopes.beat_phase[i])
-        self.prog["u_heartbeat"].value = float(envelopes.heartbeat[i])
-        self.prog["u_tempo_bpm"].value = float(envelopes.tempo_bpm)
 
         self.fbo.use()
         self.ctx.clear(0.0, 0.0, 0.0)
@@ -68,6 +98,7 @@ class FluidRenderer:
         return np.ascontiguousarray(arr[::-1]).tobytes()
 
     def close(self) -> None:
+        self.wave_tex.release()
         self.fbo.release()
         self.color.release()
         self.vao.release()
