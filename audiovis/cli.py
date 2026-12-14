@@ -17,15 +17,16 @@ from .aspect import (
 )
 from .captions import resolve_ass
 from .encode import build_ffmpeg_cmd, open_ffmpeg_writer
+from .looks import LOOKS, list_looks
 from .render import FluidRenderer
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        prog="audiovis",
+        prog="lyricscope",
         description=(
-            "Render an abstract GLSL music video from a WAV file "
-            "using librosa envelopes, ModernGL, and FFmpeg."
+            "Lyricscope — render audio-reactive GLSL lyric videos "
+            "with librosa envelopes, ModernGL, and FFmpeg."
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog=(
@@ -91,17 +92,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Print aspect presets and example resolutions, then exit",
     )
     p.add_argument(
+        "--look",
+        default="fluid",
+        help=f"Visual look preset ({', '.join(list_looks())}). Default: fluid",
+    )
+    p.add_argument(
+        "--list-looks",
+        action="store_true",
+        help="Print visual look presets, then exit",
+    )
+    p.add_argument(
         "--captions",
         default=None,
         help="JSON lyric cues or ASS file to burn into the video",
     )
     p.add_argument(
         "--handle",
-        default="@Agnialgo",
-        help="Social handle watermark (default: @Agnialgo). Empty string disables.",
+        default="",
+        help="Social handle watermark (e.g. @YourName). Empty disables.",
     )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF (lower = higher quality)")
-    p.add_argument("--preset", default="medium", help="x264 preset")
+    p.add_argument("--preset", default="medium", help="x264 encode preset")
     p.add_argument(
         "--audio-codec",
         default="pcm_s16le",
@@ -131,10 +142,21 @@ def _print_aspect_table() -> None:
     print("Custom:  --aspect 2.39  or  --aspect 5:4")
 
 
+def _print_looks() -> None:
+    print("Visual looks (--look):\n")
+    width = max(len(k) for k in LOOKS)
+    for name, desc in LOOKS.items():
+        print(f"  {name:<{width}}  {desc}")
+    print("\nAdd yours under audiovis/shaders/looks/ and register in audiovis/looks.py")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if args.list_aspects:
         _print_aspect_table()
+        return 0
+    if args.list_looks:
+        _print_looks()
         return 0
 
     if args.preview:
@@ -206,9 +228,18 @@ def main(argv: list[str] | None = None) -> int:
             audio_bitrate=args.audio_bitrate,
         )
 
-        print("Starting ModernGL + FFmpeg …")
+        print(f"Starting ModernGL + FFmpeg (look={args.look}) …")
         handle = (args.handle or "").strip() or None
-        renderer = FluidRenderer(args.width, args.height, handle=handle)
+        try:
+            renderer = FluidRenderer(
+                args.width,
+                args.height,
+                handle=handle,
+                look=args.look,
+            )
+        except (ValueError, FileNotFoundError) as exc:
+            print(str(exc), file=sys.stderr)
+            return 2
         proc = open_ffmpeg_writer(cmd)
         assert proc.stdin is not None
 

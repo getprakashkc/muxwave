@@ -10,6 +10,7 @@ import moderngl
 import numpy as np
 
 from .analyze import AudioEnvelopes
+from .looks import resolve_look_fragment
 from .watermark import make_handle_texture
 
 # Prefer software GL on headless VMs without a GPU.
@@ -27,16 +28,18 @@ class FluidRenderer:
         width: int,
         height: int,
         *,
-        handle: str | None = "@Agnialgo",
+        handle: str | None = None,
+        look: str = "fluid",
     ) -> None:
         self.width = int(width)
         self.height = int(height)
         self.handle = handle
+        self.look = look
         self.ctx = moderngl.create_context(standalone=True, require=330)
         self.ctx.gc_mode = "auto"
 
         vert = (SHADER_DIR / "fullscreen.vert").read_text(encoding="utf-8")
-        frag = (SHADER_DIR / "fluid.frag").read_text(encoding="utf-8")
+        frag = resolve_look_fragment(look).read_text(encoding="utf-8")
         self.prog = self.ctx.program(vertex_shader=vert, fragment_shader=frag)
 
         vertices = np.array(
@@ -146,14 +149,20 @@ class FluidRenderer:
         self._write_wave_window(envelopes, frame_index)
         self.wave_tex.use(location=0)
 
-        self.prog["u_time"].value = float(t)
-        self.prog["u_bass"].value = float(envelopes.bass[i])
-        self.prog["u_mid"].value = float(envelopes.mid[i])
-        self.prog["u_treble"].value = float(envelopes.treble[i])
-        self.prog["u_onset"].value = float(envelopes.onset[i])
-        self.prog["u_rms"].value = float(envelopes.rms[i])
-        self.prog["u_wave_l"].value = float(envelopes.waveform_l[i])
-        self.prog["u_wave_r"].value = float(envelopes.waveform_r[i])
+        # Only set uniforms the active look actually uses (GLSL may strip unused).
+        values = {
+            "u_time": float(t),
+            "u_bass": float(envelopes.bass[i]),
+            "u_mid": float(envelopes.mid[i]),
+            "u_treble": float(envelopes.treble[i]),
+            "u_onset": float(envelopes.onset[i]),
+            "u_rms": float(envelopes.rms[i]),
+            "u_wave_l": float(envelopes.waveform_l[i]),
+            "u_wave_r": float(envelopes.waveform_r[i]),
+        }
+        for key, value in values.items():
+            if key in self.prog:
+                self.prog[key].value = value
 
         self.fbo.use()
         self.ctx.clear(0.0, 0.0, 0.0)

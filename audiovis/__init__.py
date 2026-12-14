@@ -1,3 +1,3 @@
-"""Audio-reactive ModernGL visualizer for 4K 60fps music videos."""
+"""Lyricscope — audio-reactive ModernGL lyric video renderer."""
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
