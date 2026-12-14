@@ -63,6 +63,8 @@ float sound_wave_trace(vec2 uv, float nx) {
     // Oscilloscope line across the frame from the live audio window.
     float amp = 0.09 + 0.06 * u_rms + 0.04 * u_bass;
     float w = sample_wave(nx);
+    // Tiny stereo nudge so uniforms stay live without a second bright ribbon.
+    w += 0.04 * (u_wave_l - u_wave_r);
     float y = w * amp;
     float d = abs(uv.y - y);
     float core = smoothstep(0.007, 0.0010, d);
@@ -78,20 +80,20 @@ void main() {
     float energy = clamp(0.35 * u_rms + 0.45 * u_bass + 0.2 * u_mid, 0.0, 1.0);
     float pulse = smoothstep(0.15, 0.85, u_onset);
 
-    // Domain-warped fluid field (bass stretches flow, treble adds fine grain).
+    // Domain-warped fluid field — kept soft so it stays atmosphere, not blobs.
     vec2 flow = uv;
-    flow += 0.14 * vec2(
-        fbm(uv * (1.5 + 1.1 * u_bass) + vec2(t * 0.10, t * 0.06)),
-        fbm(uv * (1.6 + 1.0 * u_mid) + vec2(-t * 0.08, t * 0.12))
+    flow += 0.09 * vec2(
+        fbm(uv * (1.4 + 0.8 * u_bass) + vec2(t * 0.08, t * 0.05)),
+        fbm(uv * (1.5 + 0.7 * u_mid) + vec2(-t * 0.06, t * 0.09))
     );
-    flow += 0.04 * u_treble * vec2(
+    flow += 0.025 * u_treble * vec2(
         noise(uv * 8.0 + t),
         noise(uv * 9.0 - t * 1.1)
     );
 
-    float fluid = fbm(flow * (2.0 + 1.4 * u_bass) + vec2(0.0, t * 0.07));
+    float fluid = fbm(flow * (1.8 + 1.0 * u_bass) + vec2(0.0, t * 0.06));
     float ridges = abs(fluid * 2.0 - 1.0);
-    ridges = pow(1.0 - ridges, 2.4 + 1.6 * u_mid);
+    ridges = pow(1.0 - ridges, 2.8 + 1.2 * u_mid);
 
     // Concentric geometric rings reacting to mid + onset.
     float r = length(uv);
@@ -104,16 +106,8 @@ void main() {
     float hx = hex_sdf(fract(hex_uv) * 2.0 - 1.0);
     float lattice = smoothstep(0.07, 0.0, abs(hx)) * (0.10 + 0.35 * u_treble);
 
-    // Quiet stereo ribbons — thin, dim, less screen presence.
-    float wl = u_wave_l * (0.04 + 0.06 * u_bass);
-    float wr = u_wave_r * (0.04 + 0.06 * u_mid);
-    float swell = 0.02 * sin(uv.x * 5.0 + t * 1.2) * u_rms;
-    float ribbon_l = exp(-pow((uv.y - 0.38 - wl - swell) * 42.0, 2.0));
-    float ribbon_r = exp(-pow((uv.y + 0.38 - wr + swell) * 42.0, 2.0));
-    float ribbons = (ribbon_l + ribbon_r) * (0.08 + 0.12 * energy);
-
     // Soft central bloom on beat onset (kept restrained).
-    float bloom = exp(-r * (4.2 - 1.5 * pulse)) * pulse * 0.55;
+    float bloom = exp(-r * (4.5 - 1.2 * pulse)) * pulse * 0.35;
 
     // Real sound-wave oscilloscope overlay.
     float scope = sound_wave_trace(uv, nx);
@@ -127,25 +121,23 @@ void main() {
     vec3 wave_col = mix(foam, vec3(0.95, 0.82, 0.55), 0.35 + 0.3 * u_mid);
 
     vec3 col = ink;
-    col = mix(col, teal, ridges * (0.32 + 0.28 * u_bass));
-    col = mix(col, foam, rings * 0.40);
-    col += lattice * mix(teal, foam, u_treble) * 0.40;
-    col += ribbons * mix(foam, amber, 0.25) * 0.55;
-    col = mix(col, amber, bloom * 0.45);
-    col += coral * bloom * u_onset * 0.18;
-    col += wave_col * scope * (0.70 + 0.25 * u_rms);
+    col = mix(col, teal, ridges * (0.18 + 0.16 * u_bass));
+    col = mix(col, foam, rings * 0.32);
+    col += lattice * mix(teal, foam, u_treble) * 0.28;
+    col = mix(col, amber, bloom * 0.28);
+    col += coral * bloom * u_onset * 0.10;
+    col += wave_col * scope * (0.75 + 0.20 * u_rms);
 
-    // Soft vignette; lighter bottom fade than before.
+    // Soft vignette; keep the field dark so the sound wave reads clearly.
     float vig = smoothstep(1.35, 0.25, r);
-    col *= 0.62 + 0.38 * vig;
+    col *= 0.55 + 0.40 * vig;
     float bottom = smoothstep(0.05, -0.55, uv.y);
-    col = mix(col, col * 0.45, bottom * 0.40);
-    float grain = (hash(gl_FragCoord.xy + t * 60.0) - 0.5) * 0.03 * (0.25 + u_treble);
+    col = mix(col, col * 0.50, bottom * 0.35);
+    float grain = (hash(gl_FragCoord.xy + t * 60.0) - 0.5) * 0.025 * (0.2 + u_treble);
     col += grain;
 
-    // Quieter overall lift so bright passages don't blow out.
-    col *= 0.72 + 0.38 * energy;
-    col = pow(max(col, 0.0), vec3(0.95));
+    col *= 0.68 + 0.28 * energy;
+    col = pow(max(col, 0.0), vec3(0.98));
 
     f_color = vec4(clamp(col, 0.0, 1.0), 1.0);
 }
