@@ -97,6 +97,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF (lower = higher quality)")
     p.add_argument("--preset", default="medium", help="x264 preset")
+    p.add_argument(
+        "--audio-codec",
+        default="pcm_s16le",
+        help="Audio codec: pcm_s16le (default) or aac (recommended for phones)",
+    )
+    p.add_argument(
+        "--audio-bitrate",
+        default="320k",
+        help="AAC bitrate when --audio-codec aac (default: 320k)",
+    )
     return p.parse_args(argv)
 
 
@@ -175,15 +185,20 @@ def main(argv: list[str] | None = None) -> int:
             height=args.height,
         )
 
+        # Encode to a local temp file first (more reliable for large outputs),
+        # then move into the requested destination.
+        temp_out = tmp_dir / output_path.name
         cmd = build_ffmpeg_cmd(
             width=args.width,
             height=args.height,
             fps=args.fps,
             audio_wav=audio_wav,
-            output_mp4=output_path,
+            output_mp4=temp_out,
             ass_path=ass_path,
             video_crf=args.crf,
             video_preset=args.preset,
+            audio_codec=args.audio_codec,
+            audio_bitrate=args.audio_bitrate,
         )
 
         print("Starting ModernGL + FFmpeg …")
@@ -218,6 +233,15 @@ def main(argv: list[str] | None = None) -> int:
         if code != 0:
             print(f"FFmpeg failed ({code}): {stderr}", file=sys.stderr)
             return code
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        # Prefer rename within same filesystem; fall back to copy for mounts.
+        try:
+            temp_out.replace(output_path)
+        except OSError:
+            import shutil
+
+            shutil.copy2(temp_out, output_path)
 
     elapsed = time.perf_counter() - t0
     print(f"Wrote {output_path} ({res.label}) in {elapsed:.1f}s")

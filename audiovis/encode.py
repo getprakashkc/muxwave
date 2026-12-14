@@ -24,6 +24,8 @@ def build_ffmpeg_cmd(
     ass_path: Path | None = None,
     video_crf: int = 16,
     video_preset: str = "medium",
+    audio_codec: str = "pcm_s16le",
+    audio_bitrate: str = "320k",
 ) -> list[str]:
     ffmpeg = require_ffmpeg()
     cmd = [
@@ -68,8 +70,18 @@ def build_ffmpeg_cmd(
         str(video_crf),
         "-pix_fmt",
         "yuv420p",
-        "-c:a",
-        "pcm_s16le",  # keep original uncompressed PCM inside the MP4
+    ]
+
+    codec = audio_codec.lower().strip()
+    if codec in {"aac", "phone"}:
+        # AAC plays reliably on phones; pcm_s16le inside MP4 often does not.
+        cmd += ["-c:a", "aac", "-b:a", audio_bitrate]
+    elif codec in {"copy", "pcm", "pcm_s16le"}:
+        cmd += ["-c:a", "pcm_s16le"]
+    else:
+        cmd += ["-c:a", codec]
+
+    cmd += [
         "-shortest",
         "-movflags",
         "+faststart",
