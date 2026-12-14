@@ -47,6 +47,14 @@ Pair with `--size {4k,1440,1080,720,480}` (sets the **long edge**), or pass `--w
 
 ## Captions
 
+Lyric sync for this track lives in `examples/web_of_options_captions.json` (official lines timed from Whisper vocal segments). Rebuild with:
+
+```bash
+python -c "from audiovis.lyrics_align import align_lyrics_to_whisper, write_lyrics_json; write_lyrics_json(align_lyrics_to_whisper('examples/web_of_options_lyrics.txt','examples/web_of_options_whisper.json', duration=214), 'examples/web_of_options_captions.json')"
+```
+
+## Captions
+
 Pass JSON lyric cues or a ready-made `.ass` file:
 
 ```bash
@@ -90,6 +98,7 @@ Edit `audiovis/shaders/fluid.frag` to restyle without touching Python. Uniforms:
 | `--width` / `--height` / `--fps` | Exact pixels / frame rate |
 | `--crf` / `--preset` | x264 quality / speed |
 | `--captions PATH` | JSON or ASS burn-in |
+| `--handle @Name` | Music-reactive watermark (default `@Agnialgo`) |
 
 ## Notes
 

@@ -95,6 +95,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="JSON lyric cues or ASS file to burn into the video",
     )
+    p.add_argument(
+        "--handle",
+        default="@Agnialgo",
+        help="Social handle watermark (default: @Agnialgo). Empty string disables.",
+    )
     p.add_argument("--crf", type=int, default=16, help="x264 CRF (lower = higher quality)")
     p.add_argument("--preset", default="medium", help="x264 preset")
     p.add_argument(
@@ -202,7 +207,8 @@ def main(argv: list[str] | None = None) -> int:
         )
 
         print("Starting ModernGL + FFmpeg …")
-        renderer = FluidRenderer(args.width, args.height)
+        handle = (args.handle or "").strip() or None
+        renderer = FluidRenderer(args.width, args.height, handle=handle)
         proc = open_ffmpeg_writer(cmd)
         assert proc.stdin is not None
 

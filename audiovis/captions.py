@@ -47,13 +47,22 @@ def _ass_time(seconds: float) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
+def _pick_font(cues: list[CaptionCue], font: str | None) -> str:
+    if font:
+        return font
+    sample = " ".join(c.text for c in cues[:8])
+    if any("\u0900" <= ch <= "\u097F" for ch in sample):
+        return "Noto Sans Devanagari"
+    return "DejaVu Sans"
+
+
 def write_ass(
     cues: list[CaptionCue],
     path: str | Path,
     *,
     play_res_x: int = 3840,
     play_res_y: int = 2160,
-    font: str = "DejaVu Sans",
+    font: str | None = None,
     font_size: int | None = None,
     primary_color: str = "&H00FFFFFF",
     outline_color: str = "&H80101018",
@@ -61,12 +70,13 @@ def write_ass(
 ) -> Path:
     """Write a styled ASS subtitle file sized for the target resolution."""
     path = Path(path)
-    # ~4.4% of frame height ≈ 96px at 2160p; keep readable at preview sizes.
+    font = _pick_font(cues, font)
     if font_size is None:
-        font_size = max(28, int(round(play_res_y * 0.044)))
+        font_size = max(26, int(round(play_res_y * 0.034)))
     if margin_v is None:
-        margin_v = max(36, int(round(play_res_y * 0.074)))
-    outline = max(2, int(round(font_size * 0.06)))
+        margin_v = max(48, int(round(play_res_y * 0.10)))
+    outline = max(2, int(round(font_size * 0.07)))
+    margin_x = max(40, int(round(play_res_x * 0.06)))
     header = f"""[Script Info]
 Title: audiovis captions
 ScriptType: v4.00+
@@ -78,7 +88,7 @@ PlayResY: {play_res_y}
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Default,{font},{font_size},{primary_color},&H000000FF,{outline_color},&H64000000,0,0,0,0,100,100,0,0,1,{outline},0,2,80,80,{margin_v},1
+Style: Default,{font},{font_size},{primary_color},&H000000FF,{outline_color},&H64000000,0,0,0,0,100,100,0,0,1,{outline},0,2,{margin_x},{margin_x},{margin_v},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -86,11 +96,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     lines = [header]
     for cue in cues:
         text = cue.text.replace("{", r"\{").replace("}", r"\}")
-        # Soft fade + slight blur for a cleaner abstract look.
-        styled = (
-            r"{\an2\fad(180,220)\blur0.4}"
-            + text
-        )
+        styled = r"{\an2\fad(160,200)}" + text
         lines.append(
             f"Dialogue: 0,{_ass_time(cue.start)},{_ass_time(cue.end)},Default,,0,0,0,,{styled}\n"
         )
