@@ -1,0 +1,73 @@
+# audiovis
+
+Python + ModernGL + FFmpeg music visualizer. Reads a WAV, extracts **60fps** bass / mid / treble / beat-onset envelopes with **librosa**, renders an abstract fluid + geometric GLSL shader at **3840×2160 @ 60fps**, optionally burns **captions**, and muxes the original **uncompressed PCM WAV** into an MP4.
+
+## Quick start
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pip install -e .
+
+# Demo song + short preview (720p / 30fps / 8s)
+python scripts/make_demo_wav.py -o somesong.wav
+python -m audiovis --preview --captions examples/captions.json
+
+# Full 4K 60fps (slow on CPU / software GL)
+python -m audiovis somesong.wav -o somesong_output_4k.mp4 --captions examples/captions.json
+```
+
+Requires **FFmpeg** with `libx264` and `libass` (for caption burn-in).
+
+## Pipeline
+
+1. **Analyze** (`audiovis/analyze.py`) — band energies, onset strength, RMS, stereo waveform samples, resampled to the target FPS.
+2. **Render** (`audiovis/render.py` + `shaders/fluid.frag`) — headless ModernGL framebuffer → raw RGB24 frames.
+3. **Encode** (`audiovis/encode.py`) — pipe frames to FFmpeg, mux PCM16 audio (`pcm_s16le`), optionally burn ASS captions.
+
+## Captions
+
+Pass JSON lyric cues or a ready-made `.ass` file:
+
+```bash
+python -m audiovis somesong.wav --captions examples/captions.json
+```
+
+JSON shape:
+
+```json
+{
+  "cues": [
+    {"start": 0.4, "end": 2.2, "text": "low tide rising"}
+  ]
+}
+```
+
+Captions are converted to ASS (4K PlayRes) and burned with FFmpeg `ass=` / libass so timing stays locked to the muxed audio.
+
+## Effects approach
+
+The fragment shader layers:
+
+- **Domain-warped fluid** (bass / mid stretch and flow)
+- **Concentric geometric rings** (mid + onset)
+- **Hex lattice** (treble sparkle)
+- **Stereo waveform ribbons**
+- **Beat-onset bloom**
+
+Edit `audiovis/shaders/fluid.frag` to restyle without touching Python. Uniforms: `u_bass`, `u_mid`, `u_treble`, `u_onset`, `u_rms`, `u_wave_l`, `u_wave_r`, `u_time`, `u_resolution`.
+
+## Useful flags
+
+| Flag | Meaning |
+|------|---------|
+| `--preview` | 1280×720, 30fps, first 8 seconds |
+| `--max-seconds N` | Truncate analysis + audio |
+| `--width` / `--height` / `--fps` | Override output format |
+| `--crf` / `--preset` | x264 quality / speed |
+| `--captions PATH` | JSON or ASS burn-in |
+
+## Notes
+
+- Headless machines use Mesa **llvmpipe** (`LIBGL_ALWAYS_SOFTWARE=1`). A real GPU makes 4K 60fps far more practical.
+- MP4 with `pcm_s16le` keeps the WAV uncompressed as requested; some players prefer AAC — swap `-c:a` in `encode.py` if you need broader playback.

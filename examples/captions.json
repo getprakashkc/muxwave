@@ -1,0 +1,8 @@
+{
+  "cues": [
+    {"start": 0.4, "end": 2.2, "text": "low tide rising"},
+    {"start": 2.4, "end": 4.4, "text": "geometry in the swell"},
+    {"start": 4.6, "end": 6.8, "text": "onset — flash — fade"},
+    {"start": 7.0, "end": 8.0, "text": "hold the last wave"}
+  ]
+}
