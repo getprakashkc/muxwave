@@ -13,11 +13,31 @@ pip install -e .
 python scripts/make_demo_wav.py -o somesong.wav
 python -m audiovis --preview --captions examples/captions.json
 
-# Full 4K 60fps (slow on CPU / software GL)
+# Full 4K 60fps landscape (slow on CPU / software GL)
 python -m audiovis somesong.wav -o somesong_output_4k.mp4 --captions examples/captions.json
+
+# Vertical / square / ultrawide
+python -m audiovis somesong.wav --aspect 9:16 --size 1080 -o vertical.mp4
+python -m audiovis somesong.wav --aspect square --size 1080 -o square.mp4
+python -m audiovis somesong.wav --aspect 21:9 --size 4k -o ultrawide.mp4
+python -m audiovis --list-aspects
 ```
 
 Requires **FFmpeg** with `libx264` and `libass` (for caption burn-in).
+
+## Aspect ratios
+
+| `--aspect` | Use |
+|------------|-----|
+| `16:9` (default) | YouTube / landscape |
+| `9:16` | Stories / Reels / TikTok |
+| `1:1` / `square` | Square |
+| `4:5` / `ig` | Instagram portrait |
+| `21:9` / `ultrawide` | Cinematic |
+| `4:3`, `3:2` | Classic / photo |
+| `W:H` or decimal | Custom (e.g. `2.39`) |
+
+Pair with `--size {4k,1440,1080,720,480}` (sets the **long edge**), or pass `--width` / `--height` for exact pixels. `--preview` keeps your aspect and uses `--size 720`.
 
 ## Pipeline
 
@@ -61,9 +81,12 @@ Edit `audiovis/shaders/fluid.frag` to restyle without touching Python. Uniforms:
 
 | Flag | Meaning |
 |------|---------|
-| `--preview` | 1280×720, 30fps, first 8 seconds |
+| `--aspect RATIO` | Aspect preset, alias, `W:H`, or decimal |
+| `--size {4k,1440,1080,720,480}` | Long-edge size with `--aspect` |
+| `--list-aspects` | Print preset → resolution table |
+| `--preview` | size 720, 30fps, first 8s (keeps `--aspect`) |
 | `--max-seconds N` | Truncate analysis + audio |
-| `--width` / `--height` / `--fps` | Override output format |
+| `--width` / `--height` / `--fps` | Exact pixels / frame rate |
 | `--crf` / `--preset` | x264 quality / speed |
 | `--captions PATH` | JSON or ASS burn-in |
 

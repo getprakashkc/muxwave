@@ -9,6 +9,12 @@ import time
 from pathlib import Path
 
 from .analyze import analyze_audio, write_sidecar_wav
+from .aspect import (
+    ASPECT_PRESETS,
+    SIZE_PRESETS,
+    aspect_choices_help,
+    resolve_resolution,
+)
 from .captions import resolve_ass
 from .encode import build_ffmpeg_cmd, open_ffmpeg_writer
 from .render import FluidRenderer
@@ -18,8 +24,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="audiovis",
         description=(
-            "Render a 4K 60fps abstract GLSL music video from a WAV file "
+            "Render an abstract GLSL music video from a WAV file "
             "using librosa envelopes, ModernGL, and FFmpeg."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Aspect examples:\n"
+            "  --aspect 16:9 --size 4k          → 3840x2160\n"
+            "  --aspect 9:16 --size 1080        → 1080x1920 (vertical)\n"
+            "  --aspect square --size 1080      → 1080x1080\n"
+            "  --aspect 21:9 --width 2560       → 2560x1098\n"
+            "  --width 1920 --height 1080       → exact pixels\n"
         ),
     )
     p.add_argument(
@@ -34,8 +49,30 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default="somesong_output_4k.mp4",
         help="Output MP4 path (default: somesong_output_4k.mp4)",
     )
-    p.add_argument("--width", type=int, default=3840)
-    p.add_argument("--height", type=int, default=2160)
+    p.add_argument(
+        "--aspect",
+        default="16:9",
+        metavar="RATIO",
+        help=f"Aspect ratio ({aspect_choices_help()}). Default: 16:9",
+    )
+    p.add_argument(
+        "--size",
+        default="4k",
+        choices=sorted(SIZE_PRESETS.keys(), key=lambda k: -SIZE_PRESETS[k]),
+        help="Long-edge size preset used with --aspect (default: 4k)",
+    )
+    p.add_argument(
+        "--width",
+        type=int,
+        default=None,
+        help="Explicit width (overrides --size; pairs with --aspect or --height)",
+    )
+    p.add_argument(
+        "--height",
+        type=int,
+        default=None,
+        help="Explicit height (overrides --size; pairs with --aspect or --width)",
+    )
     p.add_argument("--fps", type=float, default=60.0)
     p.add_argument(
         "--max-seconds",
@@ -46,7 +83,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument(
         "--preview",
         action="store_true",
-        help="Shortcut: 1280x720, 30fps, first 8 seconds",
+        help="Shortcut: --size 720, 30fps, first 8 seconds (keeps --aspect)",
+    )
+    p.add_argument(
+        "--list-aspects",
+        action="store_true",
+        help="Print aspect presets and example resolutions, then exit",
     )
     p.add_argument(
         "--captions",
@@ -58,14 +100,48 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return p.parse_args(argv)
 
 
+def _print_aspect_table() -> None:
+    print("Aspect presets (examples by --size):\n")
+    sizes = ("720", "1080", "4k")
+    header = f"{'aspect':<10}" + "".join(f"{s:>14}" for s in sizes)
+    print(header)
+    print("-" * len(header))
+    for name in ASPECT_PRESETS:
+        cells = []
+        for s in sizes:
+            r = resolve_resolution(aspect=name, size=s)
+            cells.append(f"{r.width}x{r.height}")
+        print(f"{name:<10}" + "".join(f"{c:>14}" for c in cells))
+    print("\nAliases: landscape, vertical, square, stories, reels, ig, ultrawide, …")
+    print("Custom:  --aspect 2.39  or  --aspect 5:4")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    if args.list_aspects:
+        _print_aspect_table()
+        return 0
+
     if args.preview:
-        args.width, args.height, args.fps = 1280, 720, 30.0
+        args.size = "720"
+        args.fps = 30.0
         if args.max_seconds is None:
             args.max_seconds = 8.0
         if args.output == "somesong_output_4k.mp4":
             args.output = "somesong_preview.mp4"
+
+    try:
+        res = resolve_resolution(
+            aspect=args.aspect,
+            size=args.size,
+            width=args.width,
+            height=args.height,
+        )
+    except ValueError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    args.width, args.height = res.width, res.height
 
     input_path = Path(args.input)
     output_path = Path(args.output)
@@ -82,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(
         f"  {envelopes.duration:.2f}s @ {envelopes.fps:g}fps → {envelopes.n_frames} frames "
-        f"({args.width}x{args.height})"
+        f"· {res.label}"
     )
 
     with tempfile.TemporaryDirectory(prefix="audiovis_") as tmp:
@@ -144,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
             return code
 
     elapsed = time.perf_counter() - t0
-    print(f"Wrote {output_path} in {elapsed:.1f}s")
+    print(f"Wrote {output_path} ({res.label}) in {elapsed:.1f}s")
     return 0
 
 
