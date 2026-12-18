@@ -14,7 +14,7 @@ command -v python3 >/dev/null || { echo "python3 required"; exit 1; }
 
 python3 scripts/make_demo_wav.py -o /tmp/muxwave_demo.wav --seconds 2
 
-for look in fluid minimal ink; do
+for look in fluid minimal ink dawn tape; do
   echo "== look: ${look} =="
   python3 -m audiovis /tmp/muxwave_demo.wav \
     -o "/tmp/muxwave_smoke_${look}.mp4" \
@@ -27,4 +27,4 @@ for look in fluid minimal ink; do
     "/tmp/muxwave_smoke_${look}.mp4" | grep -q '640,360'
 done
 
-echo "OK — smoke renders passed (fluid, minimal, ink)"
+echo "OK — smoke renders passed (fluid, minimal, ink, dawn, tape)"

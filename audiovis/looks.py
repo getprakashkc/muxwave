@@ -11,6 +11,8 @@ LOOKS: dict[str, str] = {
     "fluid": "Teal fluid field, rings, live oscilloscope (default)",
     "minimal": "Dark field, crisp scope line, soft onset ring",
     "ink": "High-contrast ink/paper hatch with red onset blot",
+    "dawn": "Warm morning sky, rising sun disc, live oscilloscope",
+    "tape": "Dark trading grid, candle bars, live oscilloscope",
 }
 
 

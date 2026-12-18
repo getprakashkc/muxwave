@@ -42,6 +42,8 @@ muxwave song.wav --aspect 9:16 --size 1080 --fps 30 \
 | `fluid` (default) | Teal fluid field, rings, live oscilloscope |
 | `minimal` | Dark field, crisp scope, soft onset ring |
 | `ink` | High-contrast ink/paper hatch |
+| `dawn` | Warm morning sky, sun disc, live oscilloscope |
+| `tape` | Dark trading grid, candle bars, live oscilloscope |
 
 ```bash
 muxwave --list-looks
